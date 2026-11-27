@@ -1,0 +1,31 @@
+{
+  "name": "@kp/integration-kit",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./app": "./src/app.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@kp/crypto": "*",
+    "@kp/queue": "*",
+    "@kp/server-kit": "*",
+    "@kp/service-auth": "*",
+    "@kp/shared": "*",
+    "bullmq": "^5.81.0",
+    "express": "^5.1.0",
+    "ioredis": "^5.8.0",
+    "pg": "^8.16.0",
+    "sequelize": "^6.37.7",
+    "umzug": "^3.8.2"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "@types/express": "^5.0.3"
+  }
+}

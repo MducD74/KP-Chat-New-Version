@@ -1,0 +1,50 @@
+{
+  "name": "@kp/backend",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts",
+    "build": "tsup",
+    "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "staff:create:prod": "node dist/staff-create.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsx --env-file=tests/test.env --test tests/*/*.test.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
+    "db:deploy": "node dist/migrate.js",
+    "perf": "tsx --env-file=tests/test.env scripts/perf.ts",
+    "staff:create": "tsx --env-file-if-exists=.env scripts/staff-create.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.12.0",
+    "@bull-board/api": "^6.13.0",
+    "@bull-board/express": "^6.13.0",
+    "@kp/crypto": "*",
+    "@kp/queue": "*",
+    "@kp/server-kit": "*",
+    "@kp/service-auth": "*",
+    "@kp/shared": "*",
+    "@kp/storage": "*",
+    "@node-rs/argon2": "^2.0.2",
+    "bullmq": "^5.81.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "ioredis": "^5.8.0",
+    "jose": "^6.1.0",
+    "multer": "^2.0.2",
+    "pg": "^8.16.0",
+    "sequelize": "^6.37.7",
+    "umzug": "^3.8.2"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.0"
+  }
+}

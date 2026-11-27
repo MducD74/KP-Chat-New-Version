@@ -1,0 +1,24 @@
+{
+  "name": "kp-chat",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "concurrently -n api,worker,fb,zalo,tiktok,web -c blue,magenta,cyan,green,yellow,white \"npm run dev -w @kp/backend\" \"npm run dev:worker -w @kp/backend\" \"npm run dev -w @kp/integration-fb\" \"npm run dev -w @kp/integration-zalo\" \"npm run dev -w @kp/integration-tiktok\" \"npm run dev -w @kp/frontend\"",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "keys:gen": "tsx scripts/keys-gen.ts",
+    "db:migrate": "npm run db:migrate --workspaces --if-present",
+    "import:json": "tsx scripts/import-json.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.2.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@kp/service-auth",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "Xác thực giữa các service: JWT EdDSA ngắn hạn, gắn với method, path và băm body; chống dùng lại bằng jti",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "tsx --test test/*.test.ts" },
+  "dependencies": { "@kp/crypto": "*", "jose": "^6.1.0" }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@kp/queue",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@kp/service-auth": "*", "@kp/shared": "*", "bullmq": "^5.81.0" }
+}

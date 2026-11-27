@@ -1,0 +1,12 @@
+/* Màn hình đăng nhập và mục Nhân viên (mới ở 3.0), theo bảng màu của KPF */
+.kc-login{min-height:100vh;display:grid;place-items:center;background:var(--bg,#F5F2EC);padding:16px}
+.kc-login-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+.kc-login-card h2{margin:0;font-size:18px}
+.kc-login-card label,.kc-staff-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--tx2)}
+.kc-login-card input,.kc-staff-form input,.kc-staff-form select{border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit;color:var(--tx);background:#fff}
+.kc-login-card .btn{justify-content:center;padding:10px 12px}
+.kc-login-logo{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--navy)}
+.kc-login-logo b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff}
+.kc-login-err{color:var(--bad,#C0392B);font-size:13px}
+.kc-staff-form{display:grid;gap:10px;margin-top:12px;max-width:420px}
+.kc-me{display:inline-flex;align-items:center;gap:6px}

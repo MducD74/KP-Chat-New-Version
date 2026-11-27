@@ -1,0 +1,292 @@
+# Render Blueprint: KP Chat 3.0 (microservices). Tạo tất cả bằng Dashboard > Blueprints > New Blueprint Instance.
+#
+# Sơ đồ:
+#   kp-frontend (static) ──> kp-backend-api ──(BullMQ trên kp-redis)──> kp-integration-fb / -zalo / -tiktok ──> Meta, Zalo, TikTok
+#                             kp-backend-worker (nhận tin, chatbot, việc định kỳ)
+#   Tất cả dùng chung kp-db (Postgres), mỗi service một schema riêng (DB_SCHEMA).
+#
+# Bí mật (sync: false) nhập trong Dashboard, không ghi vào đây:
+#   SERVICE_PRIVATE_KEY, SERVICE_PEERS: chạy `npm run keys:gen -- --print` trên máy rồi dán cho từng service
+#   Khóa Meta, Zalo, TikTok, R2: nhập ở đúng service dùng chúng
+#
+# Gói: Background Worker và nhận traffic nội bộ (private network) cần gói trả phí (Starter trở lên).
+#   Gói Free: bỏ kp-backend-worker, đặt RUN_WORKER_IN_API=1 ở kp-backend-api; đổi các biến *_URL nội bộ sang địa chỉ công khai
+#   (https://kp-....onrender.com). integration-zalo cần chạy liên tục nếu sau này bật Zalo cá nhân.
+# Mỗi service chỉ build lại khi thư mục của nó hoặc packages/ đổi (buildFilter).
+
+databases:
+  - name: kp-db
+    databaseName: kpchat
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+
+services:
+  # ---------- Hàng đợi ----------
+  - type: keyvalue
+    name: kp-redis
+    plan: starter
+    maxmemoryPolicy: noeviction # BullMQ bắt buộc: Redis không được tự xóa khóa
+    ipAllowList: [] # chỉ mạng nội bộ của Render
+
+  # ---------- Giao diện ----------
+  - type: web
+    name: kp-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build -w @kp/frontend
+    staticPublishPath: apps/frontend/dist
+    buildFilter:
+      paths: ["apps/frontend/**", "packages/shared/**", "package-lock.json"]
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+    envVars:
+      - key: VITE_API_URL # địa chỉ công khai của kp-backend-api (nên là tên miền riêng cùng site, ví dụ https://api.chat.example.com)
+        sync: false
+
+  # ---------- Backend ----------
+  - type: web
+    name: kp-backend-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build -w @kp/backend
+    preDeployCommand: node apps/backend/dist/migrate.js # chạy migration còn thiếu (umzug) trước khi bản mới nhận traffic; lỗi thì Render giữ bản cũ
+    startCommand: node apps/backend/dist/server.js
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: ["apps/backend/**", "packages/**", "package-lock.json"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: backend
+      - key: SERVICE_PRIVATE_KEY
+        sync: false
+      - key: SERVICE_PEERS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase: { name: kp-db, property: connectionString }
+      - key: DB_SCHEMA
+        value: backend
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - key: INTEGRATION_FB_URL
+        fromService: { type: web, name: kp-integration-fb, property: hostport }
+      - key: INTEGRATION_ZALO_URL
+        fromService: { type: web, name: kp-integration-zalo, property: hostport }
+      - key: INTEGRATION_TIKTOK_URL
+        fromService: { type: web, name: kp-integration-tiktok, property: hostport }
+      - key: KPCHAT_SECRET_KEY # mã hóa khóa Anthropic trong kho; giữ cố định
+        generateValue: true
+      - key: AUTH_JWT_SECRET
+        generateValue: true
+      - key: KPCHAT_PUBLIC_URL # địa chỉ công khai của backend (ảnh /api/media/... gửi cho Meta, Zalo, TikTok)
+        sync: false
+      - key: FRONTEND_URL # địa chỉ giao diện (CORS)
+        sync: false
+      - key: AUTH_COOKIE_SAMESITE # "none" nếu giao diện và API khác site (cả hai đều *.onrender.com); bỏ trống nếu dùng tên miền riêng cùng site
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY # không bắt buộc: quản trị có thể nhập khóa ở Cài đặt
+        sync: false
+      - key: QUEUE_BOARD_PASSWORD # bật /admin/queues (tối thiểu 12 ký tự); bỏ trống để tắt
+        sync: false
+
+  - type: worker
+    name: kp-backend-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build -w @kp/backend
+    startCommand: node apps/backend/dist/worker.js
+    buildFilter:
+      paths: ["apps/backend/**", "packages/**", "package-lock.json"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: backend
+      - key: SERVICE_PRIVATE_KEY
+        sync: false
+      - key: SERVICE_PEERS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase: { name: kp-db, property: connectionString }
+      - key: DB_SCHEMA
+        value: backend
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - key: INTEGRATION_FB_URL
+        fromService: { type: web, name: kp-integration-fb, property: hostport }
+      - key: INTEGRATION_ZALO_URL
+        fromService: { type: web, name: kp-integration-zalo, property: hostport }
+      - key: INTEGRATION_TIKTOK_URL
+        fromService: { type: web, name: kp-integration-tiktok, property: hostport }
+      - key: KPCHAT_SECRET_KEY # phải trùng với kp-backend-api (cùng giải mã khóa Anthropic)
+        fromService: { type: web, name: kp-backend-api, envVarKey: KPCHAT_SECRET_KEY }
+      - key: KPCHAT_PUBLIC_URL # địa chỉ công khai của backend (ảnh /api/media/... gửi cho Meta, Zalo, TikTok)
+        sync: false
+      - key: FRONTEND_URL # địa chỉ giao diện (CORS)
+        sync: false
+      - key: AUTH_COOKIE_SAMESITE # "none" nếu giao diện và API khác site (cả hai đều *.onrender.com); bỏ trống nếu dùng tên miền riêng cùng site
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY # không bắt buộc: quản trị có thể nhập khóa ở Cài đặt
+        sync: false
+
+
+  # ---------- Integration ----------
+  - type: web
+    name: kp-integration-fb
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build -w @kp/integration-fb
+    startCommand: node apps/integration-fb/dist/main.js
+    healthCheckPath: /health
+    buildFilter:
+      paths: ["apps/integration-fb/**", "packages/**", "package-lock.json"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: integration-fb
+      - key: SERVICE_PRIVATE_KEY
+        sync: false
+      - key: SERVICE_PEERS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase: { name: kp-db, property: connectionString }
+      - key: DB_SCHEMA
+        value: integration_fb
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - key: BACKEND_URL
+        fromService: { type: web, name: kp-backend-api, property: hostport }
+      - key: KPCHAT_SECRET_KEY # mã hóa token Page; khác khóa của service khác; giữ cố định
+        generateValue: true
+      - key: PUBLIC_URL # địa chỉ công khai của service này (Meta gọi webhook và chuyển hướng đăng nhập về đây)
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_VERIFY_TOKEN
+        sync: false
+      - key: META_LOGIN_CONFIG_ID
+        sync: false
+      - key: META_HUMAN_AGENT # "1" sau khi Meta duyệt Human Agent
+        sync: false
+
+  - type: web
+    name: kp-integration-zalo
+    runtime: node
+    plan: starter
+    numInstances: 1
+    buildCommand: npm ci && npm run build -w @kp/integration-zalo
+    startCommand: node apps/integration-zalo/dist/main.js
+    healthCheckPath: /health
+    buildFilter:
+      paths: ["apps/integration-zalo/**", "packages/**", "package-lock.json"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: integration-zalo
+      - key: SERVICE_PRIVATE_KEY
+        sync: false
+      - key: SERVICE_PEERS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase: { name: kp-db, property: connectionString }
+      - key: DB_SCHEMA
+        value: integration_zalo
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - key: BACKEND_URL
+        fromService: { type: web, name: kp-backend-api, property: hostport }
+      - key: KPCHAT_SECRET_KEY
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ZALO_APP_ID
+        sync: false
+      - key: ZALO_APP_SECRET
+        sync: false
+
+  - type: web
+    name: kp-integration-tiktok
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build -w @kp/integration-tiktok
+    startCommand: node apps/integration-tiktok/dist/main.js
+    healthCheckPath: /health
+    buildFilter:
+      paths: ["apps/integration-tiktok/**", "packages/**", "package-lock.json"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: integration-tiktok
+      - key: SERVICE_PRIVATE_KEY
+        sync: false
+      - key: SERVICE_PEERS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase: { name: kp-db, property: connectionString }
+      - key: DB_SCHEMA
+        value: integration_tiktok
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - key: BACKEND_URL
+        fromService: { type: web, name: kp-backend-api, property: hostport }
+      - key: KPCHAT_SECRET_KEY
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: TIKTOK_CLIENT_KEY
+        sync: false
+      - key: TIKTOK_CLIENT_SECRET
+        sync: false
+      - key: TIKTOK_AUTH_URL
+        sync: false

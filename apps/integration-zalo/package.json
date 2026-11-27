@@ -1,0 +1,20 @@
+{
+  "name": "@kp/integration-zalo",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "build": "tsup",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsx --env-file=test/test.env --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@kp/crypto": "*",
+    "@kp/integration-kit": "*",
+    "@kp/queue": "*",
+    "@kp/server-kit": "*",
+    "@kp/shared": "*"
+  }
+}

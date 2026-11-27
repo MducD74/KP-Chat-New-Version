@@ -1,0 +1,15 @@
+{
+  "name": "@kp/shared",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "Kiểu dữ liệu và logic thuần dùng chung cho frontend, backend và các integration (không dùng API của Node)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsx --test test/*.test.ts"
+  }
+}

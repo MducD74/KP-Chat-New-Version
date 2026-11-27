@@ -1,0 +1,9 @@
+{
+  "name": "@kp/storage",
+  "version": "3.0.0-dev",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@aws-sdk/client-s3": "^3.900.0" }
+}
