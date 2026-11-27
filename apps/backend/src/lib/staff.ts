@@ -1,7 +1,7 @@
 // Nhân viên. 2.0 dùng danh sách thử cố định (DEMO_STAFF); 3.0 nhân viên có tài khoản thật (bảng staff, services/auth.service.ts).
 // STAFF là danh sách đang dùng để luật phân quyền đọc đồng bộ, nạp lại từ bảng staff bằng refreshStaff() (services/staff.service.ts).
-export type Role = "admin" | "agent";
-export interface Actor { uid: string; name: string; role: Role }
+import type { Role, Actor } from "@kp/shared/api";
+export type { Role, Actor };
 export interface StaffRecord extends Actor { email: string; active: boolean; at: number }
 
 // Người dùng thử của 2.0: chỉ dùng cho test và dữ liệu mẫu khi chạy local

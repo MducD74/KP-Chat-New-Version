@@ -11,7 +11,8 @@ let source: AlertSource = async () => ({ health: {}, webhook: { configured: fals
 export const setAlertSource = (fn: AlertSource) => void (source = fn);
 export const alertSource = () => source;
 
-export interface OpsAlert { level: "error" | "warn"; key: string; text: string; channelId?: string }
+import type { OpsAlert } from "@kp/shared/api";
+export type { OpsAlert };
 
 export const ALERT_TTL_MS = 5 * 60_000;
 export const BACKUP_STALE_MS = 36 * 3600_000; // quá lâu không có bản sao lưu mới thì cảnh báo

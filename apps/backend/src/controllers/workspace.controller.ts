@@ -126,8 +126,8 @@ export async function alerts(req: Request) {
   return { alerts: await collectAlerts(process.env, { force: query(req).fresh === "1" }) };
 }
 
-// Dữ liệu mẫu để xem giao diện (chỉ khi chạy local)
+// Dữ liệu mẫu để xem giao diện (chỉ khi chạy local, hoặc bản demo có KPCHAT_DEMO=1 ở render.demo.yaml)
 export async function seed(_req: Request, res: Response) {
-  if (process.env.NODE_ENV === "production") return void res.status(403).json({ error: "chỉ dùng khi dev" });
+  if (process.env.NODE_ENV === "production" && process.env.KPCHAT_DEMO !== "1") return void res.status(403).json({ error: "chỉ dùng khi dev" });
   res.json(await seedDemo());
 }

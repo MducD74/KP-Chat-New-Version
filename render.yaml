@@ -10,8 +10,8 @@
 #   Khóa Meta, Zalo, TikTok, R2: nhập ở đúng service dùng chúng
 #
 # Gói: Background Worker và nhận traffic nội bộ (private network) cần gói trả phí (Starter trở lên).
-#   Gói Free: bỏ kp-backend-worker, đặt RUN_WORKER_IN_API=1 ở kp-backend-api; đổi các biến *_URL nội bộ sang địa chỉ công khai
-#   (https://kp-....onrender.com). integration-zalo cần chạy liên tục nếu sau này bật Zalo cá nhân.
+#   Gói Free (chỉ demo): dùng render.demo.yaml (bỏ kp-backend-worker, RUN_WORKER_IN_API=1, các biến *_URL là địa chỉ công khai)
+#   integration-zalo cần chạy liên tục nếu sau này bật Zalo cá nhân.
 # Mỗi service chỉ build lại khi thư mục của nó hoặc packages/ đổi (buildFilter).
 
 databases:

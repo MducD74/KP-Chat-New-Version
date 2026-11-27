@@ -3,10 +3,8 @@
 // được đưa vào lời nhắc của chatbot đó (xem scriptsPrompt); sửa bản riêng không đổi kho mẫu.
 // File này không có đường gửi tin.
 
-export type ScriptLib = "sale" | "care";
-// seed: mã của kịch bản mẫu có sẵn (để biết kịch bản nào do hệ thống nạp). Người dùng sửa hoặc xóa đều được.
-// botId: kịch bản riêng của chatbot này (trống = kho mẫu). from: mã kịch bản mẫu đã sao ra bản riêng.
-export interface Script { id: string; lib: ScriptLib; title: string; when: string; body: string; at: number; seed?: string; botId?: string; from?: string }
+import type { ScriptLib, Script } from "@kp/shared/api";
+export type { ScriptLib, Script };
 
 export const SCRIPT_LIBS: [ScriptLib, string, string][] = [
   ["sale", "Kịch bản chốt sale", "Khách mới: chào, hiểu nhu cầu, báo giá, xin số điện thoại, xử lý chê đắt, chốt đơn, chuyển người khi cần."],

@@ -12,8 +12,8 @@ import { toBotCfg } from "./mappers";
 export const NEED_HUMAN_WAIT_MIN = 15; // quá bấy nhiêu phút chưa ai xử lý thì tô đỏ và hiện ở cảnh báo Tổng quan
 const DAY = 24 * 3600_000;
 
-export interface NeedHuman { reason: string; since: number; overdue: boolean; auto: boolean }
-export type BotHandling = { id: string; name: string; mode: "auto" | "draft"; withStaff: boolean; state: "handling" | "suggesting" | "paused" };
+import type { NeedHuman, BotHandling } from "@kp/shared/api";
+export type { NeedHuman, BotHandling };
 
 // Cài đặt chung của chatbot (tạm dừng toàn bộ, hạn mức ngày)
 export async function botGlobal(t?: Transaction): Promise<{ paused?: boolean; dailyCap?: number }> {

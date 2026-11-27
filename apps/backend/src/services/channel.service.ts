@@ -2,7 +2,7 @@
 // Chuyển từ connect.ts của 2.0 và phần kênh của service.ts của 2.0 sang truy vấn thẳng model.
 import { randomBytes } from "node:crypto";
 import { Op, fn, col, type Transaction } from "sequelize";
-import type { Channel as ChannelT, ChannelConn, ChannelKind, RoutingCfg, SlaCfg } from "@kp/shared/types";
+import type { Channel as ChannelT, ChannelConn, ChannelKind, SlaCfg } from "@kp/shared/types";
 import { cleanRouting } from "../lib/routing";
 import { cleanSla } from "../lib/sla";
 import { agentUids, STAFF } from "../lib/staff";
@@ -119,25 +119,8 @@ export async function removeChannel(id: string): Promise<"removed" | "disconnect
   });
 }
 
-// ---------- Màn hình Kênh ----------
-export interface ChannelView {
-  id: string;
-  kind: ChannelKind;
-  name: string;
-  externalId: string;
-  pageId?: string;
-  sendEnabled: boolean;
-  off: boolean;
-  access: Record<string, "send" | "view">;
-  sla?: SlaCfg;
-  routing?: RoutingCfg;
-  people: Record<string, { open: number; online: boolean; away: boolean }>;
-  unassigned: number;
-  status: "pending" | "connected" | "expired" | "no_token";
-  note?: string;
-  accessExpiresAt?: number;
-  refreshExpiresAt?: number;
-}
+import type { ChannelView } from "@kp/shared/api";
+export type { ChannelView };
 
 // Tình trạng kết nối theo báo cáo của integration. Token có hạn (Zalo OA, TikTok): quá hạn làm mới thì tính là hết hạn.
 export function connStatus(c: Pick<ChannelT, "kind" | "conn" | "externalId">, now = Date.now()): ChannelView["status"] {

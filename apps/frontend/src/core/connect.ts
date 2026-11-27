@@ -1,4 +1,4 @@
-// Chỉ lấy kiểu dữ liệu từ backend (bị xóa khi build). connectConfig ở backend/src/services/integration.service.ts (ghép từ các integration).
-export type * from "../../../backend/src/services/channel.service";
-import type { connectConfig as build } from "../../../backend/src/services/integration.service";
-export declare const connectConfig: (base: string) => Awaited<ReturnType<typeof build>>;
+// Kiểu dữ liệu API dùng chung với backend: nằm ở packages/shared/src/api.ts. connectConfig chỉ khai báo kiểu (Cài đặt > Kênh đọc ReturnType).
+import type { ConnectConfig } from "@kp/shared/api";
+export type * from "@kp/shared/api";
+export declare const connectConfig: (base: string) => ConnectConfig;

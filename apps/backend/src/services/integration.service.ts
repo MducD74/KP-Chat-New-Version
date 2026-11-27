@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Q, OUTBOUND_OF, type OutboundJob, type OutboundReturn } from "@kp/queue";
 import { CHANNEL_RULES, INTEGRATION_OF, type IntegrationName } from "@kp/shared/channelrules";
 import type { ChannelHealth, IntegrationHealth, WebhookProbe } from "@kp/shared/health";
+import type { ConnectConfig } from "@kp/shared/api";
 import type { ChannelKind } from "@kp/shared/types";
 import { registerAdapter, type ChannelAdapter, type SendInput, type SendResult } from "../lib/adapter";
 import { setChannelRemovedHook } from "./channel.service";
@@ -136,8 +137,8 @@ export function initIntegrations() {
 }
 
 // Cấu hình kết nối hiển thị ở Cài đặt > Kênh (giống connectConfig của 2.0): ghép từ các integration
-export async function connectConfig(backendBase: string) {
-  const out = {
+export async function connectConfig(backendBase: string): Promise<ConnectConfig> {
+  const out: ConnectConfig = {
     publicUrl: backendBase,
     isLocal: /^https?:\/\/(localhost|127\.|\[::1\])/.test(backendBase),
     secretKeySet: !!process.env.KPCHAT_SECRET_KEY,

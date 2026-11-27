@@ -94,7 +94,8 @@ export function episodes(messages: Message[], conv: Pick<Conversation, "assignee
   return out;
 }
 
-export type SlaState = "ok" | "soon" | "breach";
+import type { SlaState } from "@kp/shared/api";
+export type { SlaState };
 const SOON_RATIO = 0.8; // đã chờ từ 80% ngưỡng thì báo "sắp vượt"
 
 // Tình trạng của một khách đang chờ. Kênh chưa cài SLA thì trả undefined.

@@ -3,35 +3,16 @@
 // và hội thoại chưa ai nhận. Thứ tự: cần người (chờ lâu nhất trước), chưa đọc, mới nhất.
 import { QueryTypes } from "sequelize";
 import type { ConvStatus } from "@kp/shared/types";
-import { waitState, type SlaState } from "../lib/sla";
+import { waitState } from "../lib/sla";
 import { isAdmin } from "../lib/policy";
 import type { Actor } from "../lib/staff";
 import { sequelize } from "../config/database";
 import { channelMap } from "./channel.service";
-import { botHandlers, botStateOf, needHumanMap, type BotHandling, type NeedHuman } from "./botstatus.service";
+import { botHandlers, botStateOf, needHumanMap } from "./botstatus.service";
 import { fold } from "./mappers";
 
-export interface ConvListItem {
-  id: string;
-  channel: { id: string; name: string; kind: import("@kp/shared/types").ChannelKind };
-  contactName: string;
-  contactAvatar?: string;
-  lastText: string;
-  lastDirection?: "in" | "out";
-  lastMessageAt: number;
-  status: ConvStatus;
-  assigneeUid?: string;
-  labels: string[];
-  unread: boolean;
-  waitingSince?: number;
-  sla?: { state: SlaState; limitMin: number };
-  stage?: string;
-  bot?: BotHandling;
-  botState: import("@kp/shared/botfilter").BotState;
-  hasPhone?: boolean;
-  needHuman?: NeedHuman;
-  snippet?: string;
-}
+import type { ConvListItem } from "@kp/shared/api";
+export type { ConvListItem };
 
 export interface ListFilter {
   status?: string;

@@ -1,6 +1,6 @@
 // Giao diện không được kéo mã máy chủ vào trình duyệt (2.0: tests/clientsafe.test.ts).
 // Lần theo mọi import có giá trị (bỏ "import type" / "export type") từ src/, báo lỗi nếu chạm tới mã của backend,
-// integration hay mô-đun node:*. Kiểu dữ liệu lấy từ backend (tệp nối src/core/*.ts của giao diện, dạng "export type *") thì được phép.
+// integration hay mô-đun node:*. Kiểu dữ liệu API nằm ở packages/shared/src/api.ts nên giao diện không đọc vào thư mục của backend, kể cả kiểu.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -54,6 +54,10 @@ test("mọi mã giao diện chỉ dùng mã chạy được trên trình duyệt
   };
   for (const f of entry) walk(f, []);
   assert.deepEqual(bad, []);
+});
+
+test("giao diện không đọc vào thư mục của backend hay integration, kể cả kiểu", () => {
+  for (const f of files(SRC)) assert.ok(!/["'](\.\.\/)+(backend|integration-[a-z]+)\//.test(readFileSync(f, "utf8")), path.relative(SRC, f));
 });
 
 test("không còn chọn người dùng thử bằng cookie kp_actor", () => {

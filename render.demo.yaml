@@ -1,0 +1,130 @@
+# Render Blueprint cho bản DEMO miễn phí (gói Free). Bản chạy thật dùng render.yaml.
+# Tạo: Dashboard > Blueprints > New Blueprint Instance, ô "Blueprint Path" nhập render.demo.yaml. Các bước xem README, mục "Demo miễn phí".
+#
+# Giữ kiến trúc như bản thật: giao diện (Vercel) -> kp-backend-api -> (BullMQ + /internal/*) -> 3 integration; webhook vào thẳng integration.
+# Khác bản thật vì giới hạn gói Free:
+#   - Không có Background Worker: worker chạy chung tiến trình với API (RUN_WORKER_IN_API=1).
+#   - Không có preDeployCommand: migration của backend chạy trong startCommand, trước khi mở cổng.
+#   - Không nhận traffic nội bộ: các biến *_URL là địa chỉ công khai https://....onrender.com (nhập tay sau khi Render tạo service).
+#   - Postgres dùng Neon free (Postgres free của Render hết hạn sau 30 ngày): dán cùng một chuỗi kết nối DIRECT vào DATABASE_URL của 4 service,
+#     mỗi service một schema riêng (DB_SCHEMA).
+#   - Service ngủ sau 15 phút không có request. Khi backend thức, việc định kỳ "alerts" (5 phút) gọi /internal/health nên giữ 3 integration thức theo.
+#   - Key Value free không lưu xuống đĩa; ổ đĩa của service không bền (ảnh tải lên mất khi khởi động lại nếu không đặt R2).
+
+services:
+  # ---------- Hàng đợi ----------
+  - type: keyvalue
+    name: kp-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # BullMQ bắt buộc: Redis không được tự xóa khóa
+    ipAllowList: [] # chỉ các service trên Render
+
+  # ---------- Backend ----------
+  - type: web
+    name: kp-backend-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build -w @kp/backend
+    startCommand: node apps/backend/dist/migrate.js && node apps/backend/dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: SERVICE_NAME, value: backend }
+      - { key: RUN_WORKER_IN_API, value: "1" }
+      - { key: KPCHAT_DEMO, value: "1" } # cho phép nút "Nạp dữ liệu mẫu" (POST /api/dev/seed, chỉ quản trị)
+      - { key: SERVICE_PRIVATE_KEY, sync: false }
+      - { key: SERVICE_PEERS, sync: false }
+      - { key: DATABASE_URL, sync: false } # chuỗi direct của Neon (có sslmode=require)
+      - { key: DB_SCHEMA, value: backend }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - { key: INTEGRATION_FB_URL, sync: false } # https://kp-integration-fb....onrender.com
+      - { key: INTEGRATION_ZALO_URL, sync: false }
+      - { key: INTEGRATION_TIKTOK_URL, sync: false }
+      - { key: KPCHAT_SECRET_KEY, generateValue: true } # giữ cố định
+      - { key: AUTH_JWT_SECRET, generateValue: true }
+      - { key: KPCHAT_PUBLIC_URL, sync: false } # địa chỉ công khai của chính service này
+      - { key: FRONTEND_URL, sync: false } # địa chỉ Vercel, ví dụ https://kp-chat-demo.vercel.app
+
+  # ---------- Integration ----------
+  - type: web
+    name: kp-integration-fb
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build -w @kp/integration-fb
+    startCommand: node apps/integration-fb/dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: SERVICE_NAME, value: integration-fb }
+      - { key: SERVICE_PRIVATE_KEY, sync: false }
+      - { key: SERVICE_PEERS, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: DB_SCHEMA, value: integration_fb }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - { key: BACKEND_URL, sync: false } # https://kp-backend-api....onrender.com
+      - { key: KPCHAT_SECRET_KEY, generateValue: true }
+      - { key: PUBLIC_URL, sync: false } # địa chỉ công khai của chính service này
+      - { key: FRONTEND_URL, sync: false }
+      - { key: MOCK_SECRET, generateValue: true } # header x-mock-secret của webhook giả (khi chưa có khóa Meta)
+      - { key: META_APP_ID, sync: false } # để trống: dùng adapter giả
+      - { key: META_APP_SECRET, sync: false }
+      - { key: META_VERIFY_TOKEN, sync: false }
+      - { key: META_LOGIN_CONFIG_ID, sync: false }
+
+  - type: web
+    name: kp-integration-zalo
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build -w @kp/integration-zalo
+    startCommand: node apps/integration-zalo/dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: SERVICE_NAME, value: integration-zalo }
+      - { key: SERVICE_PRIVATE_KEY, sync: false }
+      - { key: SERVICE_PEERS, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: DB_SCHEMA, value: integration_zalo }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - { key: BACKEND_URL, sync: false }
+      - { key: KPCHAT_SECRET_KEY, generateValue: true }
+      - { key: PUBLIC_URL, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: ZALO_APP_ID, sync: false } # để trống: chưa nhận, gửi tin Zalo OA
+      - { key: ZALO_APP_SECRET, sync: false }
+
+  - type: web
+    name: kp-integration-tiktok
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build -w @kp/integration-tiktok
+    startCommand: node apps/integration-tiktok/dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: SERVICE_NAME, value: integration-tiktok }
+      - { key: SERVICE_PRIVATE_KEY, sync: false }
+      - { key: SERVICE_PEERS, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: DB_SCHEMA, value: integration_tiktok }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: kp-redis, property: connectionString }
+      - { key: BACKEND_URL, sync: false }
+      - { key: KPCHAT_SECRET_KEY, generateValue: true }
+      - { key: PUBLIC_URL, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: TIKTOK_CLIENT_KEY, sync: false }
+      - { key: TIKTOK_CLIENT_SECRET, sync: false }
+      - { key: TIKTOK_AUTH_URL, sync: false }

@@ -129,9 +129,64 @@ Mỗi dịch vụ chỉ build lại khi thư mục của nó, `packages/` hoặc
 - Lùi migration gần nhất (chỉ khi thật cần): `node apps/backend/dist/migrate.js down`. Lùi mã: Render Dashboard > Deploys > Rollback; nếu bản cũ cần lược đồ cũ thì lùi migration trước.
 - Lần đầu chuyển từ bản 3.0 dùng PgStore: migration `20261127-06-from-legacy` tự chép dữ liệu sang bảng mới. Bảng PgStore giữ nguyên để đối chiếu.
 
-### Gói Free
+## Demo miễn phí (Vercel + Render Free + Neon)
 
-Gói Free không có Background Worker và không nhận traffic nội bộ: bỏ `kp-backend-worker`, đặt `RUN_WORKER_IN_API=1` ở `kp-backend-api` (worker chạy chung tiến trình), và đổi các biến `*_URL` nội bộ (`INTEGRATION_*_URL`, `BACKEND_URL`) sang địa chỉ công khai `https://kp-....onrender.com`.
+Chỉ để demo, không dùng cho khách thật. Kiến trúc giữ như bản thật: giao diện chỉ gọi backend; backend gọi integration qua hàng đợi và `/internal/*`; webhook vào thẳng integration.
+
+| Phần | Nơi chạy | Tệp cấu hình |
+|---|---|---|
+| Giao diện | Vercel (Hobby) | `vercel.json`: build `@kp/frontend`, chuyển tiếp `/api/*` sang backend để cookie đăng nhập là cùng site |
+| `kp-backend-api` (chạy chung worker), 3 integration | Render Free, vùng Singapore | `render.demo.yaml` |
+| Redis | Render Key Value Free | `render.demo.yaml` |
+| Postgres | Neon Free, vùng Singapore | dán `DATABASE_URL` |
+
+Khác bản thật vì giới hạn gói Free:
+- `RUN_WORKER_IN_API=1`: không có Background Worker, worker chạy chung tiến trình với API.
+- Migration của backend chạy trong lệnh start, vì gói Free không có `preDeployCommand`.
+- Các biến `*_URL` là địa chỉ công khai, vì gói Free không nhận traffic nội bộ.
+
+Các bước:
+
+1. **Neon:** tạo project ở vùng Singapore. Lấy chuỗi kết nối **direct**, không dùng chuỗi pooled, vì backend đặt `search_path` lúc kết nối. Chuỗi phải có `sslmode=require`.
+2. **Render:** Blueprints > New Blueprint Instance, chọn repo, ô Blueprint Path nhập `render.demo.yaml`. Nhập các biến:
+   - Cả 4 dịch vụ:
+     - `DATABASE_URL` là cùng chuỗi Neon (mỗi dịch vụ dùng một schema riêng);
+     - `SERVICE_PRIVATE_KEY` và `SERVICE_PEERS` lấy từ `npm run keys:gen -- --print`;
+     - `FRONTEND_URL` là địa chỉ Vercel.
+   - `kp-backend-api`:
+     - `KPCHAT_PUBLIC_URL` là địa chỉ của chính nó;
+     - `INTEGRATION_FB_URL`, `INTEGRATION_ZALO_URL`, `INTEGRATION_TIKTOK_URL` là địa chỉ `https://...onrender.com` của từng integration.
+   - Mỗi integration:
+     - `BACKEND_URL` là địa chỉ của `kp-backend-api`;
+     - `PUBLIC_URL` là địa chỉ của chính nó.
+   - Khóa Meta, Zalo, TikTok để trống:
+     - integration-fb dùng adapter giả;
+     - Zalo và TikTok chỉ chạy, không nhận tin.
+
+   Render chỉ biết địa chỉ sau khi tạo dịch vụ. Lần đầu cứ để trống các biến địa chỉ, rồi điền ở Environment và deploy lại.
+3. **Vercel:**
+   - Add New > Project, chọn repo, Root Directory để nguyên (gốc repo), không đặt `VITE_API_URL`.
+   - Nếu địa chỉ của `kp-backend-api` khác `https://kp-backend-api.onrender.com`, sửa dòng `destination` trong `vercel.json`. Render thêm hậu tố khi tên đã có người dùng.
+4. **Tạo quản trị** từ máy của bạn (gói Free không có Render Shell):
+   ```bash
+   DATABASE_URL='<chuỗi Neon>' DB_SCHEMA=backend STAFF_PASSWORD='mat-khau-dai' npm run staff:create -w @kp/backend -- --email admin@demo.vn --name "Quản trị" --role admin
+   ```
+5. **Dữ liệu demo:**
+   - Đăng nhập, hộp thư trống thì bấm "Nạp dữ liệu mẫu" (`KPCHAT_DEMO=1` cho phép việc này ở bản demo).
+   - Kênh mẫu chỉ xem, không gửi tin được. Muốn demo cảnh khách nhắn và nhân viên trả lời, tạo kênh khung chat web ở Cài đặt > Kênh.
+   - Tin Facebook giả gửi vào integration-fb. Lấy `MOCK_SECRET` trong Environment của `kp-integration-fb`:
+     ```bash
+     curl -X POST https://<integration-fb>/api/webhook/facebook -H 'content-type: application/json' -H 'x-mock-secret: <MOCK_SECRET>' \
+       -d '{"page":"PAGE_DEMO","user":"u9","name":"Khách thử","mid":"m-1","text":"Chào shop"}'
+     ```
+6. **Trước buổi demo 1–2 phút:** mở `https://<backend>/api/health` và `https://<integration>/health` của cả 3 integration. Dịch vụ Free ngủ sau 15 phút không có request, lần gọi đầu phải chờ khoảng một phút. Khi backend thức, việc định kỳ "alerts" (5 phút một lần) gọi `/internal/health` nên giữ các integration thức theo.
+
+Giới hạn của bản demo:
+- Mỗi workspace có 750 giờ chạy Free mỗi tháng. Dịch vụ đang ngủ không tính giờ.
+- Key Value Free không lưu xuống đĩa.
+- Ổ đĩa của dịch vụ không bền: ảnh tải lên mất khi khởi động lại, trừ khi đặt R2.
+- Tin gửi ngay sau khi integration vừa thức có thể bị hủy kèm thông báo "không phản hồi". Gửi lại là được.
+- Vercel Hobby chỉ cho dùng phi thương mại.
 
 ## Khác với 2.0
 

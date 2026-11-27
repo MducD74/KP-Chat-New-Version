@@ -8,19 +8,8 @@ import type { Attachment, Channel, InboundEvent } from "@kp/shared/types";
 // Đưa tin vào backend và chờ kết quả ghi
 export type HistorySink = (kind: Channel["kind"], events: InboundEvent[], opts: { history?: boolean; catchUp?: boolean }) => Promise<{ stored: number; duplicates: number }>;
 
-export interface HistoryJob {
-  channelId: string;
-  days: number; // 0 = toàn bộ
-  status: "running" | "done" | "error" | "stopped";
-  startedAt: number;
-  finishedAt?: number;
-  mode?: "history" | "catchup"; // catchup: khôi phục tin lỡ, ghi như tin mới
-  hours?: number; // cửa sổ thời gian của catchup
-  conversations: number; // đã duyệt
-  stored: number; // tin mới ghi
-  duplicates: number; // tin đã có
-  error?: string;
-}
+import type { HistoryJob } from "@kp/shared/api";
+export type { HistoryJob };
 
 // Tiến độ nằm trong bộ nhớ của integration-fb (chạy một bản). Khởi động lại giữa chừng thì lượt tải dừng; tải lại an toàn vì tin đã có được bỏ qua.
 const g = globalThis as unknown as { __kpHistory?: { jobs: Map<string, HistoryJob>; cancels: Set<string> } };

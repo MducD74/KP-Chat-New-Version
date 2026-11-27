@@ -57,7 +57,7 @@ Sau khi sửa, chạy `npm test` và `npm run typecheck` ở workspace bị ản
 
 ## Giao diện (`apps/frontend`)
 - Mọi `fetch("/api/...")` đi qua `src/lib/api.ts`. Lớp này gắn token, địa chỉ backend (`VITE_API_URL`) và tự làm mới phiên. Không viết lại cách gọi API trong component.
-- `@/core/*` là các tệp nối: mã chạy được ở trình duyệt lấy từ `@kp/shared`, kiểu dữ liệu lấy từ backend bằng `export type *`. Không import giá trị (hàm, hằng) từ backend hay integration. `test/clientsafe.test.ts` kiểm điều này.
+- `@/core/*` là các tệp nối tới `@kp/shared`. Kiểu dữ liệu API (hộp thư, kênh, thống kê, chatbot...) nằm ở `packages/shared/src/api.ts`; backend và integration re-export từ đó, nên đổi dạng trả về thì sửa ở đây. Giao diện không import gì (kể cả kiểu) từ thư mục backend hay integration. `test/clientsafe.test.ts` kiểm điều này.
 - Giữ nguyên CSS và markup của 2.0 (`styles/kpf-base.css`, `components/pages/*.css`). Phần mới viết thêm vào `styles/auth.css` hoặc tệp riêng.
 
 ## Môi trường

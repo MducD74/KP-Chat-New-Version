@@ -2,25 +2,17 @@
 // Chuyển từ stats.ts của 2.0: đếm bằng truy vấn SQL; chỉ nạp tin của những hội thoại có hoạt động trong kỳ (không quét toàn kho).
 // Cách tính lượt chờ, SLA và thời gian nhận khách giữ nguyên như 2.0 (sla.ts của 2.0).
 import { QueryTypes } from "sequelize";
-import type { ChannelKind, Message } from "@kp/shared/types";
-import { addEpisode, avgFrt, avgLater, emptyTally, episodes, rate, waitState, type SlaState, type SlaTally } from "../lib/sla";
+import type { Message } from "@kp/shared/types";
+import { addEpisode, avgFrt, avgLater, emptyTally, episodes, rate, waitState, type SlaTally } from "../lib/sla";
 import { canView, isAdmin } from "../lib/policy";
 import type { Actor } from "../lib/staff";
 import { sequelize } from "../config/database";
-import { channelMap, channelViews, type ChannelView } from "./channel.service";
+import { channelMap, channelViews } from "./channel.service";
 import { NEED_HUMAN_WAIT_MIN, needHumanMap } from "./botstatus.service";
 import { whereOf } from "./inbox.service";
 
-// ---------- Tổng quan ----------
-export interface Overview {
-  totals: { open: number; unassigned: number; waiting: number; slaBreach: number; slaSoon: number; slaAny: boolean; unreadAll: number; resolvedToday: number };
-  channels: Array<{ id: string; name: string; kind: ChannelKind; status: ChannelView["status"]; sendEnabled: boolean; sla: boolean; open: number; unassigned: number; waiting: number; refreshExpiresAt?: number }>;
-  staff: Array<{ uid: string; open: number; waiting: number }>;
-  attention: Array<{ id: string; contactName: string; channelName: string; kind: ChannelKind; waitMin: number; assigneeUid?: string; lastText: string; sla?: { state: SlaState; limitMin: number } }>;
-  alerts: Array<{ level: "bad" | "warn"; text: string; channelId?: string }>;
-  // Chatbot: chỉ hiện khi bot đã từng trả lời hoặc đang có hội thoại chờ người
-  bot: { used: boolean; repliesToday: number; need: number; needLate: number };
-}
+import type { Overview, SlaRow, Statistics } from "@kp/shared/api";
+export type { Overview, SlaRow, Statistics };
 
 // Tin cuối (không tính ghi chú nội bộ) của mỗi hội thoại đang mở
 const OPEN_ROWS = `
@@ -112,20 +104,8 @@ export async function overview(now = Date.now()): Promise<Overview> {
 
 // ---------- Thống kê ----------
 export interface StatFilter { from: number; to: number; channelId?: string; staffUid?: string }
-export interface SlaRow { configured: boolean; rate: number | null; avgFrtMin: number | null; answered: number; within: number; breached: number; missed: number; avgLaterMin: number | null }
 const slaRow = (t: SlaTally, configured: boolean): SlaRow => ({ configured, rate: rate(t), avgFrtMin: avgFrt(t), answered: t.answered, within: t.within, breached: t.breached, missed: t.missed, avgLaterMin: avgLater(t) });
 
-export interface Statistics {
-  range: { from: number; to: number };
-  scope: "all" | "self"; // nhân viên chỉ thấy số của mình
-  cards: { conversations: number; open: number; unanswered: number; unassigned: number; done: number; withPhone: number; slaRate: number | null; avgFrtMin: number | null; missed: number; avgClaimMin: number | null; slaAny: boolean };
-  byChannel: Array<{ id: string; name: string; kind: ChannelKind; conversations: number; open: number; unanswered: number; done: number; unassigned: number; sla: SlaRow }>;
-  byStaff: Array<{ uid: string; conversations: number; open: number; unanswered: number; done: number; sla: SlaRow; avgClaimMin: number | null }>;
-  slaDetail: Array<{ uid: string; channelId: string; channelName: string; limitMin: number; hours: boolean; sla: SlaRow }>;
-  cross: Array<{ channelName: string; counts: Record<string, number> }>;
-  byLabel: Array<[string, number]>;
-  byDay: Array<[string, number]>; // số tin khách theo ngày (giờ Việt Nam)
-}
 
 const vnDay = (t: number) => new Date(t + 7 * 3600_000).toISOString().slice(0, 10);
 type StatConv = { id: string; channel_id: string; status: string; assignee_uid: string | null; assigned_at: number | null; labels: string[]; last_message_at: number | null; phone: string | null };

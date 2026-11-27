@@ -18,42 +18,14 @@ import type { EvalState } from "./botevals";
 export type { BotMode };
 // BotMode: off (tạm tắt) · shadow (soạn âm thầm, nhân viên không thấy) · draft (nháp cho nhân viên duyệt) · auto (tự gửi, không ở Zalo cá nhân)
 
-// ---------- Kiểu dữ liệu ----------
-// Nguồn của tài liệu: text (nhập tay), file (tải lên), web (link trang), drive (link Google Drive/Docs/Sheets chia sẻ công khai),
-// product (dành chỗ: sản phẩm lấy từ hệ thống KP, chưa làm). Với file, web, drive thì body là bản chép chữ lấy lúc nhập (làm mới được với web, drive).
-export type DocSourceType = "text" | "file" | "web" | "drive" | "product";
-// auto: tự lấy lại nội dung từ link khi bản chép cũ hơn AUTO_REFRESH_HOURS (web, drive). checkedAt: lần kiểm tra gần nhất. issue: lý do lần tự làm mới gần nhất không đổi được nội dung.
-export interface DocSource { type: DocSourceType; url?: string; fileName?: string; at: number; truncated?: boolean; ref?: string; auto?: boolean; checkedAt?: number; issue?: string }
-// category: loại nội dung (xem DOC_CATEGORIES). channelIds: tài liệu gợi ý cho các kênh này (trống = mọi kênh), để chọn tài liệu cho chatbot nhanh hơn.
-// brandId: thương hiệu của tài liệu ("shared" = Dùng chung; trống = chưa gắn, không dùng được cho chatbot đã có thương hiệu)
-export interface KnowledgeDoc { id: string; title: string; body: string; at: number; source?: DocSource; category?: string; channelIds?: string[]; brandId?: string }
+import type { DocSourceType, DocSource, KnowledgeDoc, BotType, BotCfg } from "@kp/shared/api";
+export type { DocSourceType, DocSource, KnowledgeDoc, BotType, BotCfg };
 export const DOC_CATEGORIES = ["Sản phẩm, giá", "Chính sách", "Câu hỏi thường gặp", "Khuyến mãi", "Giới thiệu", "Khác"];
 // Chung cho mọi chatbot: kho kiến thức (mỗi chatbot chọn tài liệu dùng), nút tắt khẩn, hạn mức ngày.
 export interface BotSettings {
   docs: KnowledgeDoc[]; // tài liệu sản phẩm, chính sách do quản trị nhập
   paused?: boolean; // nút tắt khẩn: dừng mọi chatbot
   dailyCap?: number; // số nháp tối đa trong 24 giờ (không đặt = không giới hạn riêng, vẫn có trần cứng HARD_DAILY_CAP)
-}
-// Loại chatbot. new: tư vấn khách mới (hội thoại bắt đầu trong NEW_CUSTOMER_DAYS ngày gần đây). care: chăm sóc khách cũ (khách quay lại, sau mua).
-export type BotType = "new" | "care";
-export interface BotCfg {
-  id: string;
-  name: string;
-  description?: string; // mô tả ngắn để quản trị nhớ chatbot này làm gì
-  brandId?: string; // thương hiệu (brands.ts): chỉ dùng kênh và tài liệu của thương hiệu này hoặc tài liệu Dùng chung; khóa sau khi gắn
-  type: BotType;
-  channelIds: string[]; // gắn vào các kênh này (một kênh chỉ có một chatbot mỗi loại)
-  stages?: string[]; // giai đoạn CRM của khách mà chatbot này phụ trách (khóa trong convmeta.ts); không khai thì theo loại (DEFAULT_BOT_STAGES)
-  mode: BotMode; // off = tạm tắt
-  tone: string; // giọng điệu
-  instructions: string; // nhiệm vụ và quy tắc (ô Nhiệm vụ)
-  adviceInline?: boolean; // hướng dẫn tư vấn có sẵn đã chép vào ô Nhiệm vụ: không thêm bản ẩn theo loại chatbot nữa
-  docIds: string[]; // nguồn dữ liệu: các tài liệu trong kho kiến thức được dùng
-  useTemplates: boolean; // dùng thư viện Mẫu trả lời làm nguồn
-  model: string;
-  handoffMsg?: string; // câu bot tự gửi cho khách khi chuyển người ở chế độ Tự trả lời (trống = không gửi gì, chỉ gắn nhãn cho nhân viên)
-  intro: string; // câu tự giới thiệu là trợ lý tự động ở tin đầu bot tự gửi (trống = không thêm)
-  at: number;
 }
 export type DraftKind = "reply" | "handoff"; // handoff: bot đề nghị người xử lý, không có nội dung gửi
 export type DraftStatus = "pending" | "used" | "edited" | "discarded" | "stale" | "error" | "auto" | "handed"; // auto: bot đã tự gửi; handed: đã ghi chú chuyển người (chế độ tự trả lời)

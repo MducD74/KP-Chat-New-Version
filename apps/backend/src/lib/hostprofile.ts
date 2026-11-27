@@ -4,13 +4,8 @@
 import type { Contact, Conversation } from "@kp/shared/types";
 import { stageOf } from "@kp/shared/convmeta";
 
-export interface HostProfile {
-  linked: { crm: boolean; pos: boolean }; // đã nối KP CRM và POS chưa (để giao diện báo đúng lý do khi trống)
-  lead?: { id: string; stage: string; stageName: string; core: string; nextAction?: string; nextDue?: string; href?: string };
-  custStatus?: string; // trạng thái chăm sóc khách ở KP CRM
-  kov?: { id: string; code: string; name: string; href?: string }; // khách KiotViet khớp theo số điện thoại
-  buys?: { invoices: { code: string; at: string; total: number }[]; mix: { name: string; pct: number }[] };
-}
+import type { HostProfile } from "@kp/shared/api";
+export type { HostProfile };
 
 export function hostProfile(conv: Conversation, _contact: Contact): HostProfile {
   void _contact;
