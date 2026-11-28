@@ -6,6 +6,9 @@ KP Chat 3.0 dựng lại KP Chat 2.0 (`../KP-Chat-2.0`, Next.js một khối) th
 - `apps/frontend`: React + Vite (cổng 5173). Component chép từ 2.0.
 - `apps/backend`: Express 5 + Sequelize, thư mục theo lớp: `config/`, `models/`, `migrations/`, `routes/` → `controllers/` → `services/`, `middlewares/`, `jobs/` (BullMQ), `utils/`. Hai tiến trình dùng chung mã: `src/server.ts` (cổng 4000, ứng dụng ở `src/app.ts`) và `src/worker.ts`. Controller và job gọi `services/` (đọc ghi qua model); `src/lib/` là luật thuần không đụng dữ liệu (phân quyền, SLA, chia khách, lời nhắc chatbot, luật gửi tin...), dùng lại từ 2.0.
 - `apps/integration-fb` (4101), `apps/integration-zalo` (4102), `apps/integration-tiktok` (4103).
+- `deploy/`: triển khai duy nhất là một máy chủ Linux (Dockerfile chung, `docker-compose.yml`, nginx của máy chủ là cổng vào duy nhất, `deploy.sh`).
+  - Thêm đường dẫn công khai mới ở integration (webhook, callback) thì thêm vào `deploy/nginx/kpchat.conf`, nếu không request sẽ vào backend.
+  - Biến môi trường mới: giá trị cố định thì đặt ở `deploy/docker-compose.yml`; bí mật thì nằm ở `deploy/env/<service>.env` (không commit) và ghi tên biến vào README, mục Deploy.
 - `packages/*`: shared, crypto, service-auth, queue, server-kit, integration-kit, storage. Đây là mã TypeScript dùng trực tiếp (không build riêng), được tsup gói vào từng app.
 
 ## Lệnh
@@ -56,7 +59,7 @@ Sau khi sửa, chạy `npm test` và `npm run typecheck` ở workspace bị ản
   3. Thêm hàng đợi vào `Q`, `OUTBOUND_OF` và `PRODUCERS`.
 
 ## Giao diện (`apps/frontend`)
-- Mọi `fetch("/api/...")` đi qua `src/lib/api.ts`. Lớp này gắn token, địa chỉ backend (`VITE_API_URL`) và tự làm mới phiên. Không viết lại cách gọi API trong component.
+- Mọi `fetch("/api/...")` đi qua `src/lib/api.ts`. Lớp này gắn token, địa chỉ backend (`VITE_API_URL`, để trống vì giao diện và API cùng tên miền sau nginx) và tự làm mới phiên. Không viết lại cách gọi API trong component.
 - `@/core/*` là các tệp nối tới `@kp/shared`. Kiểu dữ liệu API (hộp thư, kênh, thống kê, chatbot...) nằm ở `packages/shared/src/api.ts`; backend và integration re-export từ đó, nên đổi dạng trả về thì sửa ở đây. Giao diện không import gì (kể cả kiểu) từ thư mục backend hay integration. `test/clientsafe.test.ts` kiểm điều này.
 - Giữ nguyên CSS và markup của 2.0 (`styles/kpf-base.css`, `components/pages/*.css`). Phần mới viết thêm vào `styles/auth.css` hoặc tệp riêng.
 

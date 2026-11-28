@@ -1,0 +1,105 @@
+# Chạy cả KP Chat 3.0 trên MỘT máy chủ Linux. Cách dùng xem README, mục "Deploy lên một máy chủ Linux".
+#
+#   Internet ──> nginx của máy chủ (deploy/nginx/kpchat.conf, HTTPS bằng certbot)
+#                 ├─ /                          giao diện tĩnh (/var/www/kpchat)
+#                 ├─ /api/webhook/..., callback  integration-fb / -zalo / -tiktok (127.0.0.1:4101-4103)
+#                 └─ /api/*, /admin/queues      backend-api (127.0.0.1:4000)
+#   backend ──> integration: hàng đợi BullMQ (redis) + HTTP /internal/* trong mạng docker (không đi qua nginx)
+#
+# Chỉ nginx nhận kết nối từ ngoài: các cổng dưới đây chỉ mở trên 127.0.0.1; Postgres và Redis không mở cổng nào.
+# Biến chung (DOMAIN, POSTGRES_PASSWORD) ở deploy/.env; bí mật của từng service ở deploy/env/<service>.env (npm run keys:gen -- --out deploy/env).
+name: kpchat
+
+x-app: &app
+  image: kpchat-app:latest # build một lần ở backend-api, các service khác dùng lại
+  pull_policy: never
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_started }
+
+x-env: &env
+  NODE_ENV: production
+  DATABASE_URL: postgres://kp:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong deploy/.env}@postgres:5432/kpchat
+  REDIS_URL: redis://redis:6379
+  FRONTEND_URL: https://${DOMAIN:?đặt DOMAIN trong deploy/.env}
+
+x-backend-env: &backend-env
+  <<: *env
+  DB_SCHEMA: backend
+  KPCHAT_PUBLIC_URL: https://${DOMAIN}
+  KPCHAT_MEDIA_DIR: /data/media
+  INTEGRATION_FB_URL: http://integration-fb:4101
+  INTEGRATION_ZALO_URL: http://integration-zalo:4102
+  INTEGRATION_TIKTOK_URL: http://integration-tiktok:4103
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: kp, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: kpchat }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U kp -d kpchat"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ bắt buộc noeviction; appendonly để không mất job khi khởi động lại
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+
+  backend-api:
+    <<: *app
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    pull_policy: missing
+    # Chạy migration còn thiếu rồi mới mở cổng; migration lỗi thì service không chạy (bản cũ đã dừng, xem README)
+    command: sh -c "node apps/backend/dist/migrate.js && node apps/backend/dist/server.js"
+    env_file: [env/backend.env]
+    environment: { <<: *backend-env, PORT: "4000" }
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: [media:/data/media]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 30
+
+  backend-worker:
+    <<: *app
+    command: node apps/backend/dist/worker.js
+    env_file: [env/backend.env]
+    environment: *backend-env
+    volumes: [media:/data/media]
+    depends_on: { backend-api: { condition: service_healthy } } # đợi migration xong
+
+  integration-fb:
+    <<: *app
+    command: node apps/integration-fb/dist/main.js
+    env_file: [env/integration-fb.env]
+    environment:
+      <<: *env
+      DB_SCHEMA: integration_fb
+      PORT: "4101"
+      BACKEND_URL: http://backend-api:4000
+      PUBLIC_URL: https://${DOMAIN}
+      KPCHAT_MEDIA_DIR: /data/media
+    ports: ["127.0.0.1:4101:4101"]
+    volumes: [media:/data/media]
+
+  integration-zalo:
+    <<: *app
+    command: node apps/integration-zalo/dist/main.js
+    env_file: [env/integration-zalo.env]
+    environment: { <<: *env, DB_SCHEMA: integration_zalo, PORT: "4102", BACKEND_URL: http://backend-api:4000, PUBLIC_URL: "https://${DOMAIN}" }
+    ports: ["127.0.0.1:4102:4102"]
+
+  integration-tiktok:
+    <<: *app
+    command: node apps/integration-tiktok/dist/main.js
+    env_file: [env/integration-tiktok.env]
+    environment: { <<: *env, DB_SCHEMA: integration_tiktok, PORT: "4103", BACKEND_URL: http://backend-api:4000, PUBLIC_URL: "https://${DOMAIN}" }
+    ports: ["127.0.0.1:4103:4103"]
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
